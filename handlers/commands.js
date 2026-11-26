@@ -157,7 +157,11 @@ const registerCommands = (bot) => {
 
     await ctx.reply('⌛ Генерирую расписание на неделю...');
     try {
-      const buffer = await getQueryImage(query);
+      const extraParams = {};
+      if (user?.table_type === 'new') {
+        extraParams.table = 'new';
+      }
+      const buffer = await getQueryImage(query, extraParams);
       await ctx.replyWithPhoto(new InputFile(buffer, 'week_schedule.png'), {
         caption: `📅 Расписание на *неделю*\nЗапрос: *${query}*`,
         parse_mode: 'Markdown',

@@ -92,8 +92,15 @@ const getWeekImage = async (group, extraParams = {}) => {
   return fetchScheduleImage(`${API_BASE_URL}/o/week?${params}`);
 };
 
-const getQueryImage = async (query) => {
+const getQueryImage = async (query, extraParams = {}) => {
   const params = new URLSearchParams({ query });
+  if (extraParams && typeof extraParams === 'object') {
+    for (const [key, val] of Object.entries(extraParams)) {
+      if (val !== undefined && val !== null) {
+        params.set(key, val);
+      }
+    }
+  }
   return fetchScheduleImage(`${API_BASE_URL}/o/search?${params}`);
 };
 
