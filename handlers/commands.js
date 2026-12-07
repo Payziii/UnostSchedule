@@ -245,12 +245,11 @@ const registerCommands = (bot) => {
 
   bot.command('wrapped', async (ctx) => {
     if (!isAdmin(ctx.from.id)) return ctx.reply('❌ Доступ запрещён.');
-    const user = await getUser(ctx.from.id);
-    if (!user?.course) return ctx.reply('❌ Сначала выберите группу: /start');
-    if (isGraduated(user.course)) return ctx.reply(graduatedNotice(user.group_name));
+    const args = ctx.message.text.trim().split(' ');
+    if (args.length < 2) return;
 
     try {
-      const data = await getGroupWrapped(user.course);
+      const data = await getGroupWrapped(args[1]);
       await ctx.reply(`1 ${JSON.stringify(data, null, 2)}`)
     } catch (err) {
       await ctx.reply('Ошибка');
