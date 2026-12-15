@@ -2,7 +2,7 @@ const { randomUUID } = require('node:crypto');
 const { InlineKeyboard, InputFile } = require('grammy');
 const { getUsersByFilter, countUsersByFilter } = require('./db');
 const { getRecapImage } = require('./api');
-const { mainKeyboard, recapKeyboard } = require('./keyboards');
+const { mainKeyboard, recapPhotoOptions } = require('./keyboards');
 
 const broadcastState = new Map();
 
@@ -104,7 +104,7 @@ async function runRecapBroadcast(bot, adminId, filter) {
     const sent = await bot.api.sendPhoto(
       user_id,
       Buffer.isBuffer(photo) ? new InputFile(photo, 'recap_1.png') : photo,
-      { reply_markup: recapKeyboard(course, group_name, 1) }
+      recapPhotoOptions(course, group_name, 1)
     );
     photos.set(key, sent.photo.at(-1).file_id);
   });

@@ -61,4 +61,13 @@ function recapKeyboard(course, group, page) {
   return keyboard;
 }
 
-module.exports = { RECAP_IMAGE_COUNT, recapKeyboard, courseKeyboard, groupKeyboard, gradCourseKeyboard, gradGroupKeyboard, mainKeyboard };
+function recapPhotoOptions(course, group, page) {
+  const caption = page === 1
+    ? `🎁 Для вашей группы ${group} доступен рекап!\n\n` +
+      'Посмотрите, сколько раз в вашей группе посмотрели расписание, сколько раз его изменили и когда у вас было больше всего пар!'
+    : '';
+
+  return { caption, reply_markup: recapKeyboard(course, group, page) };
+}
+
+module.exports = { RECAP_IMAGE_COUNT, recapPhotoOptions, courseKeyboard, groupKeyboard, gradCourseKeyboard, gradGroupKeyboard, mainKeyboard };

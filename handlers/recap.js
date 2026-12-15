@@ -3,7 +3,7 @@ const { getUser } = require('../db');
 const { getRecapImage } = require('../api');
 const { isGraduated } = require('../config');
 
-const { RECAP_IMAGE_COUNT, recapKeyboard } = require('../keyboards');
+const { RECAP_IMAGE_COUNT, recapPhotoOptions } = require('../keyboards');
 
 function registerRecap(bot) {
   bot.command(['recap', 'wrapped'], async (ctx) => {
@@ -19,9 +19,7 @@ function registerRecap(bot) {
 
     try {
       const image = await getRecapImage(course, group, 1);
-      await ctx.replyWithPhoto(new InputFile(image, 'recap_1.png'), {
-        reply_markup: recapKeyboard(course, group, 1),
-      });
+      await ctx.replyWithPhoto(new InputFile(image, 'recap_1.png'), recapPhotoOptions(course, group, 1));
     } catch (err) {
       console.error('Ошибка при открытии рекапа:', err);
       await ctx.reply('❌ Не удалось загрузить рекап вашей группы.');
@@ -35,10 +33,9 @@ function registerRecap(bot) {
 
     try {
       const image = await getRecapImage(course, group, page);
-      const media = InputMediaBuilder.photo(new InputFile(image, `recap_${page}.png`));
-      await ctx.editMessageMedia(media, {
-        reply_markup: recapKeyboard(course, group, page),
-      });
+      const { caption, reply_markup } = recapPhotoOptions(course, group, page);
+      const media = InputMediaBuilder.photo(new InputFile(image, `recap_${page}.png`), { caption });
+      await ctx.editMessageMedia(media, { reply_markup });
     } catch (err) {
       console.error('Ошибка при перелистывании рекапа:', err);
       return ctx.answerCallbackQuery('Не удалось загрузить картинку. Попробуйте ещё раз.');
