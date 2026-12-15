@@ -1,7 +1,7 @@
 ﻿const { InlineKeyboard, InputFile, InputMediaBuilder } = require('grammy');
-const { getUser, deleteUser, getStats, logView, getGroupWrapped, getPromoUsers } = require('../db');
+const { getUser, deleteUser, getStats, logView, getPromoUsers } = require('../db');
 const { getTodayImage, getTomorrowImage, getWeekImage, getQueryImage, getRaspImage, getTodayDayName, getScheduleErrorMessage } = require('../api');
-const { daysOfWeek, isAdmin, API_BASE_URL, GRADUATED_COURSE, GRADUATED_YEARS, isGraduated, graduatedLabel } = require('../config');
+const { daysOfWeek, isAdmin, GRADUATED_COURSE, GRADUATED_YEARS, isGraduated, graduatedLabel } = require('../config');
 const { courseKeyboard, mainKeyboard } = require('../keyboards');
 const { broadcastState } = require('../broadcast');
 const { sendTerms } = require('../terms');
@@ -242,68 +242,6 @@ const registerCommands = (bot) => {
       await ctx.reply('Ошибка при поиске.');
     }
   });
-
-  bot.command('wrapped', async (ctx) => {
-    if (!isAdmin(ctx.from.id)) return ctx.reply('❌ Доступ запрещён.');
-    const user = await getUser(ctx.from.id);
-    if (!user?.course) return ctx.reply('❌ Сначала выберите группу: /start');
-    if (isGraduated(user.course)) return ctx.reply(graduatedNotice(user.group_name));
-
-    try {
-      const data = await getGroupWrapped(user.group_name);
-      const message = formatWrapped(data, user.group_name);
-      await ctx.reply(message, { parse_mode: 'HTML' });
-    } catch (err) {
-      console.error(err);
-      await ctx.reply('❌ Ошибка при получении статистики');
-    }
-  });
-
-  const VIEW_TYPE_LABELS = {
-    today: '📅 Сегодня',
-    tomorrow: '⏭ Завтра',
-    week: '🗓 Неделя',
-  };
-
-  function formatWrapped(data, groupName) {
-    const typeLines = [...data.byType]
-      .sort((a, b) => b.count - a.count)
-      .map(t => {
-        const label = VIEW_TYPE_LABELS[t.view_type] || t.view_type;
-        const pct = data.total ? Math.round((t.count / data.total) * 100) : 0;
-        return `${label} — <b>${t.count}</b> (${pct}%)`;
-      })
-      .join('\n');
-
-    const hourMap = new Map(data.byHour.map(h => [h.hour, h.count]));
-    const maxHourCount = Math.max(1, ...data.byHour.map(h => h.count));
-    const blocks = '▁▂▃▄▅▆▇█';
-    const hourBar = Array.from({ length: 24 }, (_, h) => {
-      const count = hourMap.get(h) || 0;
-      const idx = Math.round((count / maxHourCount) * (blocks.length - 1));
-      return blocks[idx];
-    }).join('');
-
-    const peak = data.byHour.reduce(
-      (best, h) => (h.count > (best?.count ?? -1) ? h : best),
-      null
-    );
-
-    return [
-      `📊 <b>Wrapped группы ${groupName}</b>`,
-      '',
-      `👀 Всего просмотров расписания: <b>${data.total}</b>`,
-      data.total ? `\n<b>По типам:</b>\n${typeLines}` : '',
-      '',
-      `🕐 <b>Активность по часам (0–23)</b>`,
-      `<code>${hourBar}</code>`,
-      peak ? `🔥 Пик активности: <b>${peak.hour}:00</b> (${peak.count} просмотров)` : '',
-      '',
-      `🔁 Изменений в расписании за это время: <b>${data.changes}</b>`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-  }
 
   bot.command('graduate', async (ctx) => {
     if (!isAdmin(ctx.from.id)) return ctx.reply('❌ Доступ запрещён.');

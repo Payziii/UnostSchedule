@@ -25,7 +25,7 @@ const getScheduleErrorMessage = (err, defaultMsg = '❌ Расписание н�
   return defaultMsg;
 };
 
-const fetchScheduleImage = async (url) => {
+const fetchPngImage = async (url) => {
   let response;
   try {
     response = await fetch(url);
@@ -73,7 +73,7 @@ const getScheduleImage = async (day, group, extraParams = {}) => {
       }
     }
   }
-  return fetchScheduleImage(`${API_BASE_URL}/o/schedule?${params}`);
+  return fetchPngImage(`${API_BASE_URL}/o/schedule?${params}`);
 };
 
 const getWeekImage = async (group, extraParams = {}) => {
@@ -89,7 +89,7 @@ const getWeekImage = async (group, extraParams = {}) => {
       }
     }
   }
-  return fetchScheduleImage(`${API_BASE_URL}/o/week?${params}`);
+  return fetchPngImage(`${API_BASE_URL}/o/week?${params}`);
 };
 
 const getQueryImage = async (query, extraParams = {}) => {
@@ -101,11 +101,16 @@ const getQueryImage = async (query, extraParams = {}) => {
       }
     }
   }
-  return fetchScheduleImage(`${API_BASE_URL}/o/search?${params}`);
+  return fetchPngImage(`${API_BASE_URL}/o/search?${params}`);
 };
 
 const getRaspImage = async () => {
-  return fetchScheduleImage(`${API_BASE_URL}/o/rasp`);
+  return fetchPngImage(`${API_BASE_URL}/o/rasp`);
+};
+
+const getRecapImage = (course, group, page) => {
+  const path = `/wrapped/${encodeURIComponent(course)}/${encodeURIComponent(group)}/recap_${page}.png`;
+  return fetchPngImage(`${API_BASE_URL}${path}`);
 };
 
 const getTodayDayName = () => {
@@ -137,6 +142,7 @@ module.exports = {
   getWeekImage,
   getQueryImage,
   getRaspImage,
+  getRecapImage,
   getTodayImage,
   getTomorrowImage,
   getTodayDayName,

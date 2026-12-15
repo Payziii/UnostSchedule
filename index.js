@@ -5,6 +5,7 @@ const { autoRetry } = require("@grammyjs/auto-retry");
 const { apiThrottler } = require("@grammyjs/transformer-throttler");
 
 const { registerCommands } = require('./handlers/commands');
+const { registerRecap } = require('./handlers/recap');
 const { registerCallbacks } = require('./handlers/callbacks');
 const { registerMessages } = require('./handlers/messages');
 const { registerInline } = require('./handlers/inline');
@@ -25,6 +26,7 @@ bot.use(termsGate);
 
 // Регистрируем все хендлеры
 registerCommands(bot);
+registerRecap(bot);
 registerCallbacks(bot);
 registerMessages(bot);
 registerInline(bot);
