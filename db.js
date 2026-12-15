@@ -121,8 +121,9 @@ const getUsersByGroup = (groupName) => new Promise((resolve, reject) => {
 });
 
 function broadcastFilter(filter, notificationType) {
-  let where = ' WHERE group_name IS NOT NULL';
-  const params = [];
+  const hasUserId = filter.user_id !== undefined;
+  let where = hasUserId ? ' WHERE user_id = ?' : ' WHERE group_name IS NOT NULL';
+  const params = hasUserId ? [filter.user_id] : [];
 
   if (notificationType === 'promo') {
     where += ' AND promo_notifications = 1';

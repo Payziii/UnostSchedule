@@ -177,22 +177,33 @@ const registerMessages = (bot) => {
     const state = broadcastState.get(userId);
     if (!state) return;
 
-    if (state.stage === 'await_course' || state.stage === 'await_group') {
+    const isUser = state.stage === 'await_user_id';
+    if (isUser || state.stage === 'await_course' || state.stage === 'await_group') {
       const value = text?.trim();
+      const id = isUser ? Number(value) : null;
+
+      if (isUser && (!/^\d+$/.test(value || '') || !Number.isSafeInteger(id) || id <= 0)) {
+        return ctx.reply('Введите числовой Telegram ID пользователя.');
+      }
       if (!value) return ctx.reply('Введите название курса или группы текстом.');
 
       const isCourse = state.stage === 'await_course';
-      const audience = isCourse ? 'Курс' : 'Группа';
-      state.filter = isCourse ? { course: value } : { group_name: value };
+      const audience = isUser ? 'Пользователь с ID' : isCourse ? 'Курс' : 'Группа';
+      const field = isUser ? 'user_id' : isCourse ? 'course' : 'group_name';
+      const target = isUser ? id : value;
+      state.filter = { [field]: target };
 
       if (state.notificationType === 'recap') {
         state.filter.activeOnly = true;
-        return ctx.reply(...await recapConfirmation(state, `${audience.toLowerCase()} ${value}`));
+        return ctx.reply(...await recapConfirmation(state, `${isUser ? 'пользователь с ID' : audience.toLowerCase()} ${target}`));
       }
 
-      state.stage = 'confirm_keyboard';
       const notifType = state.notificationType === 'mandatory' ? null : state.notificationType;
       const count = await countUsersByFilter(state.filter, notifType);
+      if (isUser && !count) {
+        return ctx.reply('По этому ID нет получателя для выбранного типа рассылки. Введите другой ID.');
+      }
+      state.stage = 'confirm_keyboard';
 
       const keyboard = new InlineKeyboard()
         .text('✅ С клавиатурой', 'bc_keyboard_yes').row()
@@ -200,7 +211,7 @@ const registerMessages = (bot) => {
         .text('◀️ Назад', 'bc_back_target');
 
       return ctx.reply(
-        `${audience}: *${value}*\nРассылку получат *${count}* пользователей\n\n` +
+        `${audience}: *${target}*\nРассылку получат *${count}* пользователей\n\n` +
         `Добавить клавиатуру к рассылке?\n_(Отправит дополнительное сообщение с кнопками быстрого доступа)_`,
         { parse_mode: 'Markdown', reply_markup: keyboard }
       );

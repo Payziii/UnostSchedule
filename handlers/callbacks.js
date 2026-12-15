@@ -41,7 +41,8 @@ async function showBroadcastAudience(ctx, state) {
   const keyboard = new InlineKeyboard()
     .text('Всем', 'bc_all').row()
     .text('По курсу', 'bc_course').row()
-    .text('По группе', 'bc_group').row();
+    .text('По группе', 'bc_group').row()
+    .text('По ID пользователя', 'bc_id').row();
   if (!isRecap) keyboard.text('Выпустившимся', 'bc_graduated').row();
   keyboard.text('◀️ Назад', 'bc_back_type').row().text('Отмена', 'bc_cancel');
 
@@ -422,6 +423,15 @@ const registerCallbacks = (bot) => {
       return ctx.answerCallbackQuery();
     }
 
+    if (data === 'bc_id') {
+      if (state.stage !== 'choose_target') return ctx.answerCallbackQuery();
+
+      Object.assign(state, { mode: 'user', stage: 'await_user_id' });
+      const keyboard = new InlineKeyboard().text('◀️ Назад', 'bc_back_target');
+      await ctx.editMessageText('Введите числовой Telegram ID пользователя.', { reply_markup: keyboard });
+      return ctx.answerCallbackQuery();
+    }
+
     if (data === 'bc_graduated') {
       const notifType = state.notificationType === 'mandatory' ? null : state.notificationType;
       const count = await countUsersByFilter({ course: GRADUATED_COURSE }, notifType);
@@ -444,6 +454,8 @@ const registerCallbacks = (bot) => {
 
     // --- Broadcast: выбор с клавиатурой или без ---
     if (data === 'bc_keyboard_yes' || data === 'bc_keyboard_no') {
+      if (state.stage !== 'confirm_keyboard') return ctx.answerCallbackQuery();
+
       state.withKeyboard = data === 'bc_keyboard_yes';
       state.stage = 'choose_send_method';
       broadcastState.set(userId, state);
@@ -464,6 +476,8 @@ const registerCallbacks = (bot) => {
 
     // --- Broadcast: выбор способа отправки ---
     if (data === 'bc_method_copy' || data === 'bc_method_forward') {
+      if (state.stage !== 'choose_send_method') return ctx.answerCallbackQuery();
+
       state.sendMethod = data === 'bc_method_forward' ? 'forward' : 'copy';
       state.stage = 'await_text';
       broadcastState.set(userId, state);
@@ -478,6 +492,8 @@ const registerCallbacks = (bot) => {
 
     // --- Broadcast: вернуться к выбору клавиатуры ---
     if (data === 'bc_back_keyboard') {
+      if (state.stage !== 'choose_send_method') return ctx.answerCallbackQuery();
+
       state.stage = 'confirm_keyboard';
       state.sendMethod = undefined;
       broadcastState.set(userId, state);
@@ -485,7 +501,13 @@ const registerCallbacks = (bot) => {
       const notifType = state.notificationType === 'mandatory' ? null : state.notificationType;
       const count = await countUsersByFilter(state.filter, notifType);
 
-      const modeLabels = { 'all': 'все пользователи', 'course': `курс ${state.filter.course || ''}`, 'group': `группа ${state.filter.group_name || ''}`, 'graduated': 'выпустившиеся' };
+      const modeLabels = {
+        all: 'все пользователи',
+        course: `курс ${state.filter.course || ''}`,
+        group: `группа ${state.filter.group_name || ''}`,
+        graduated: 'выпустившиеся',
+        user: `пользователь с ID ${state.filter.user_id}`,
+      };
       const audience = modeLabels[state.mode] || 'все пользователи';
 
       const keyboard = new InlineKeyboard()
