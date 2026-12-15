@@ -33,8 +33,8 @@ function registerRecap(bot) {
 
     try {
       const image = await getRecapImage(course, group, page);
-      const { caption, reply_markup } = recapPhotoOptions(course, group, page);
-      const media = InputMediaBuilder.photo(new InputFile(image, `recap_${page}.png`), { caption });
+      const { reply_markup, ...captionOptions } = recapPhotoOptions(course, group, page);
+      const media = InputMediaBuilder.photo(new InputFile(image, `recap_${page}.png`), captionOptions);
       await ctx.editMessageMedia(media, { reply_markup });
     } catch (err) {
       console.error('Ошибка при перелистывании рекапа:', err);

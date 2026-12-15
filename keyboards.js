@@ -62,12 +62,23 @@ function recapKeyboard(course, group, page) {
 }
 
 function recapPhotoOptions(course, group, page) {
-  const caption = page === 1
-    ? `🎁 Для вашей группы ${group} доступен рекап!\n\n` +
-      'Посмотрите, сколько раз в вашей группе посмотрели расписание, сколько раз его изменили и когда у вас было больше всего пар!'
-    : '';
+  const reply_markup = recapKeyboard(course, group, page);
+  if (page !== 1) return { caption: '', reply_markup };
 
-  return { caption, reply_markup: recapKeyboard(course, group, page) };
+  const gift = '🎁';
+  const caption = `${gift} Для вашей группы ${group} доступен рекап!\n\n` +
+    'Посмотрите, сколько раз в вашей группе посмотрели расписание, сколько раз его изменили и когда у вас было больше всего пар!';
+
+  return {
+    caption,
+    caption_entities: [{
+      type: 'custom_emoji',
+      offset: 0,
+      length: gift.length,
+      custom_emoji_id: '5407132395646246517',
+    }],
+    reply_markup,
+  };
 }
 
 module.exports = { RECAP_IMAGE_COUNT, recapPhotoOptions, courseKeyboard, groupKeyboard, gradCourseKeyboard, gradGroupKeyboard, mainKeyboard };
