@@ -1,5 +1,5 @@
 ﻿const { isAdmin, daysOfWeek, isGraduated, graduatedLabel } = require('../config');
-const { broadcastState, runBroadcast } = require('../broadcast');
+const { broadcastState, recapConfirmation, runBroadcast } = require('../broadcast');
 const { getUser, countUsersByFilter, logView } = require('../db');
 const { getTodayImage, getTomorrowImage, getWeekImage, getTodayDayName, getScheduleErrorMessage } = require('../api');
 const { InputFile, InlineKeyboard, InputMediaBuilder } = require('grammy');
@@ -177,11 +177,20 @@ const registerMessages = (bot) => {
     const state = broadcastState.get(userId);
     if (!state) return;
 
-    if (state.stage === 'await_course') {
-      state.filter = { course: text.trim() };
-      state.stage = 'confirm_keyboard';
-      broadcastState.set(userId, state);
+    if (state.stage === 'await_course' || state.stage === 'await_group') {
+      const value = text?.trim();
+      if (!value) return ctx.reply('Введите название курса или группы текстом.');
 
+      const isCourse = state.stage === 'await_course';
+      const audience = isCourse ? 'Курс' : 'Группа';
+      state.filter = isCourse ? { course: value } : { group_name: value };
+
+      if (state.notificationType === 'recap') {
+        state.filter.activeOnly = true;
+        return ctx.reply(...await recapConfirmation(state, `${audience.toLowerCase()} ${value}`));
+      }
+
+      state.stage = 'confirm_keyboard';
       const notifType = state.notificationType === 'mandatory' ? null : state.notificationType;
       const count = await countUsersByFilter(state.filter, notifType);
 
@@ -191,27 +200,7 @@ const registerMessages = (bot) => {
         .text('◀️ Назад', 'bc_back_target');
 
       return ctx.reply(
-        `Курс: *${state.filter.course}*\nРассылку получат *${count}* пользователей\n\n` +
-        `Добавить клавиатуру к рассылке?\n_(Отправит дополнительное сообщение с кнопками быстрого доступа)_`,
-        { parse_mode: 'Markdown', reply_markup: keyboard }
-      );
-    }
-
-    if (state.stage === 'await_group') {
-      state.filter = { group_name: text.trim() };
-      state.stage = 'confirm_keyboard';
-      broadcastState.set(userId, state);
-
-      const notifType = state.notificationType === 'mandatory' ? null : state.notificationType;
-      const count = await countUsersByFilter(state.filter, notifType);
-
-      const keyboard = new InlineKeyboard()
-        .text('✅ С клавиатурой', 'bc_keyboard_yes').row()
-        .text('❌ Без клавиатуры', 'bc_keyboard_no').row()
-        .text('◀️ Назад', 'bc_back_target');
-
-      return ctx.reply(
-        `Группа: *${state.filter.group_name}*\nРассылку получат *${count}* пользователей\n\n` +
+        `${audience}: *${value}*\nРассылку получат *${count}* пользователей\n\n` +
         `Добавить клавиатуру к рассылке?\n_(Отправит дополнительное сообщение с кнопками быстрого доступа)_`,
         { parse_mode: 'Markdown', reply_markup: keyboard }
       );

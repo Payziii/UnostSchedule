@@ -3,7 +3,7 @@ const { getUser, deleteUser, getStats, logView, getPromoUsers } = require('../db
 const { getTodayImage, getTomorrowImage, getWeekImage, getQueryImage, getRaspImage, getTodayDayName, getScheduleErrorMessage } = require('../api');
 const { daysOfWeek, isAdmin, GRADUATED_COURSE, GRADUATED_YEARS, isGraduated, graduatedLabel } = require('../config');
 const { courseKeyboard, mainKeyboard } = require('../keyboards');
-const { broadcastState } = require('../broadcast');
+const { broadcastState, broadcastTypeKeyboard } = require('../broadcast');
 const { sendTerms } = require('../terms');
 
 const graduatedNotice = (year) =>
@@ -269,12 +269,7 @@ const registerCommands = (bot) => {
   bot.command('broadcast', async (ctx) => {
     if (!isAdmin(ctx.from.id)) return ctx.reply('❌ Доступ запрещён.');
     broadcastState.set(ctx.from.id, { stage: 'choose_type', filter: {} });
-    const keyboard = new InlineKeyboard()
-      .text('📢 Рекламная', 'bc_type_promo').row()
-      .text('⚙️ Системная', 'bc_type_system').row()
-      .text('🔔 Обязательная', 'bc_type_mandatory').row()
-      .text('Отмена', 'bc_cancel');
-    await ctx.reply('Выберите тип рассылки:', { reply_markup: keyboard });
+    await ctx.reply('Выберите тип рассылки:', { reply_markup: broadcastTypeKeyboard() });
   });
 
   bot.command('export', async (ctx) => {

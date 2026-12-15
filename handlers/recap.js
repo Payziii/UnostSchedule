@@ -1,19 +1,9 @@
-const { InlineKeyboard, InputFile, InputMediaBuilder } = require('grammy');
+const { InputFile, InputMediaBuilder } = require('grammy');
 const { getUser } = require('../db');
 const { getRecapImage } = require('../api');
 const { isGraduated } = require('../config');
 
-const RECAP_IMAGE_COUNT = 8;
-
-function recapKeyboard(course, group, page) {
-  const keyboard = new InlineKeyboard();
-  const prefix = `recap:${course}:${group}:`;
-
-  if (page > 1) keyboard.text('Назад', `${prefix}${page - 1}`);
-  if (page < RECAP_IMAGE_COUNT) keyboard.text('Далее', `${prefix}${page + 1}`);
-
-  return keyboard;
-}
+const { RECAP_IMAGE_COUNT, recapKeyboard } = require('../keyboards');
 
 function registerRecap(bot) {
   bot.command(['recap', 'wrapped'], async (ctx) => {

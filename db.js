@@ -1,4 +1,5 @@
 const sqlite3 = require('sqlite3').verbose();
+const { GRADUATED_COURSE } = require('./config');
 
 const db = new sqlite3.Database('./users.db');
 
@@ -119,52 +120,43 @@ const getUsersByGroup = (groupName) => new Promise((resolve, reject) => {
   });
 });
 
-const getUsersByFilter = (filter = {}, notificationType = null) => new Promise((resolve, reject) => {
-  let query = 'SELECT user_id FROM users WHERE group_name IS NOT NULL';
+function broadcastFilter(filter, notificationType) {
+  let where = ' WHERE group_name IS NOT NULL';
   const params = [];
 
-  // Фильтр по типу уведомлений (если не обязательная рассылка)
   if (notificationType === 'promo') {
-    query += ' AND promo_notifications = 1';
+    where += ' AND promo_notifications = 1';
   } else if (notificationType === 'system') {
-    query += ' AND system_notifications = 1';
+    where += ' AND system_notifications = 1';
   }
-  // Если notificationType === 'mandatory', то без фильтра по уведомлениям
+
+  if (filter.activeOnly) {
+    where += " AND course != '' AND course != ? AND group_name != ''";
+    params.push(GRADUATED_COURSE);
+  }
 
   if (filter.course) {
-    query += ' AND course = ?';
+    where += ' AND course = ?';
     params.push(filter.course);
   } else if (filter.group_name) {
-    query += ' AND group_name = ?';
+    where += ' AND group_name = ?';
     params.push(filter.group_name);
   }
 
-  db.all(query, params, (err, rows) => {
+  return { where, params };
+}
+
+const getUsersByFilter = (filter = {}, notificationType = null) => new Promise((resolve, reject) => {
+  const { where, params } = broadcastFilter(filter, notificationType);
+  db.all(`SELECT user_id, course, group_name FROM users${where}`, params, (err, rows) => {
     if (err) return reject(err);
     resolve(rows || []);
   });
 });
 
 const countUsersByFilter = (filter = {}, notificationType = null) => new Promise((resolve, reject) => {
-  let query = 'SELECT COUNT(*) as count FROM users WHERE group_name IS NOT NULL';
-  const params = [];
-
-  // Фильтр по типу уведомлений
-  if (notificationType === 'promo') {
-    query += ' AND promo_notifications = 1';
-  } else if (notificationType === 'system') {
-    query += ' AND system_notifications = 1';
-  }
-
-  if (filter.course) {
-    query += ' AND course = ?';
-    params.push(filter.course);
-  } else if (filter.group_name) {
-    query += ' AND group_name = ?';
-    params.push(filter.group_name);
-  }
-
-  db.get(query, params, (err, row) => {
+  const { where, params } = broadcastFilter(filter, notificationType);
+  db.get(`SELECT COUNT(*) as count FROM users${where}`, params, (err, row) => {
     if (err) return reject(err);
     resolve(row ? row.count : 0);
   });

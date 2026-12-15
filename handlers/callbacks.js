@@ -3,7 +3,7 @@ const { saveUser, graduateCourse, graduateGroup, promoteGroup, getUser, toggleNo
 const { getWeekImage, getTodayImage, getTomorrowImage, getTodayDayName, isOverloadedError } = require('../api');
 const { isAdmin, GROUPS_CONFIG, daysOfWeek, GRADUATED_COURSE, graduatedLabel, isGraduated } = require('../config');
 const { groupKeyboard, gradCourseKeyboard, gradGroupKeyboard, mainKeyboard, courseKeyboard } = require('../keyboards');
-const { broadcastState } = require('../broadcast');
+const { broadcastState, broadcastTypeKeyboard, recapConfirmation, runRecapBroadcast } = require('../broadcast');
 const { graduateState, promoteState } = require('./commands');
 
 const gradConfirmKeyboard = () => new InlineKeyboard()
@@ -23,6 +23,33 @@ const settingsKeyboard = (user) => {
     .text(`${scheduleIcon} Увед. об изменениях`, 'settings_schedule').row()
     .text('◀️ Назад', 'settings_back');
 };
+
+const broadcastTypeLabels = {
+  promo: '📢 Рекламная',
+  system: '⚙️ Системная',
+  mandatory: '🔔 Обязательная',
+  recap: '🎁 Рекап',
+};
+
+async function showBroadcastAudience(ctx, state) {
+  const type = state.notificationType;
+  const isRecap = type === 'recap';
+  state.stage = 'choose_target';
+  state.filter = isRecap ? { activeOnly: true } : {};
+
+  const count = await countUsersByFilter(state.filter, type);
+  const keyboard = new InlineKeyboard()
+    .text('Всем', 'bc_all').row()
+    .text('По курсу', 'bc_course').row()
+    .text('По группе', 'bc_group').row();
+  if (!isRecap) keyboard.text('Выпустившимся', 'bc_graduated').row();
+  keyboard.text('◀️ Назад', 'bc_back_type').row().text('Отмена', 'bc_cancel');
+
+  await ctx.editMessageText(
+    `Тип рассылки: *${broadcastTypeLabels[type]}*\n\nРассылку получат *${count}* пользователей\n\nВыберите аудиторию:`,
+    { parse_mode: 'Markdown', reply_markup: keyboard }
+  );
+}
 
 const registerCallbacks = (bot) => {
 
@@ -215,58 +242,43 @@ const registerCallbacks = (bot) => {
       return ctx.answerCallbackQuery({ text: 'Недостаточно прав.', show_alert: true });
     }
 
-    // --- Broadcast: выбор типа ---
-    if (data.startsWith('bc_type_')) {
-      const state = broadcastState.get(userId);
-      if (!state) return ctx.answerCallbackQuery({ text: 'Сессия не найдена. Введите /broadcast', show_alert: true });
-
-      const typeMap = { 'bc_type_promo': 'promo', 'bc_type_system': 'system', 'bc_type_mandatory': 'mandatory' };
-      const typeLabels = { 'promo': '📢 Рекламная', 'system': '⚙️ Системная', 'mandatory': '🔔 Обязательная' };
-      const type = typeMap[data];
-
-      state.notificationType = type;
-      state.stage = 'choose_target';
-      broadcastState.set(userId, state);
-
-      const count = await countUsersByFilter({}, type === 'mandatory' ? null : type);
-      const keyboard = new InlineKeyboard()
-        .text('Всем', 'bc_all').row()
-        .text('По курсу', 'bc_course').row()
-        .text('По группе', 'bc_group').row()
-        .text('Выпустившимся', 'bc_graduated').row()
-        .text('◀️ Назад', 'bc_back_type').row()
-        .text('Отмена', 'bc_cancel');
-
-      await ctx.editMessageText(
-        `Тип рассылки: *${typeLabels[type]}*\n\nРассылку получат *${count}* пользователей\n\nВыберите аудиторию:`,
-        { parse_mode: 'Markdown', reply_markup: keyboard }
-      );
-      return ctx.answerCallbackQuery();
-    }
-
-    // --- Broadcast: вернуться к выбору типа ---
-    if (data === 'bc_back_type') {
-      const state = broadcastState.get(userId);
-      if (!state) return ctx.answerCallbackQuery({ text: 'Сессия не найдена. Введите /broadcast', show_alert: true });
-
-      state.stage = 'choose_type';
-      state.notificationType = null;
-      state.filter = {};
-      broadcastState.set(userId, state);
-
-      const keyboard = new InlineKeyboard()
-        .text('📢 Рекламная', 'bc_type_promo').row()
-        .text('⚙️ Системная', 'bc_type_system').row()
-        .text('🔔 Обязательная', 'bc_type_mandatory').row()
-        .text('Отмена', 'bc_cancel');
-
-      await ctx.editMessageText('Выберите тип рассылки:', { reply_markup: keyboard });
-      return ctx.answerCallbackQuery();
-    }
-
     const state = broadcastState.get(userId);
     if (!state && data.startsWith('bc_')) {
       return ctx.answerCallbackQuery({ text: 'Сессия не найдена. Введите /broadcast', show_alert: true });
+    }
+
+    if (data.startsWith('bc_type_')) {
+      const type = data.slice('bc_type_'.length);
+      if (state.stage !== 'choose_type' || !Object.hasOwn(broadcastTypeLabels, type)) {
+        return ctx.answerCallbackQuery();
+      }
+      state.notificationType = type;
+      await showBroadcastAudience(ctx, state);
+      return ctx.answerCallbackQuery();
+    }
+
+    if (data === 'bc_back_type') {
+      broadcastState.set(userId, { stage: 'choose_type', filter: {} });
+      await ctx.editMessageText('Выберите тип рассылки:', { reply_markup: broadcastTypeKeyboard() });
+      return ctx.answerCallbackQuery();
+    }
+
+    if (data.startsWith('bc_recap_confirm:')) {
+      if (state.stage !== 'confirm_recap' || data !== state.recapConfirmation) {
+        return ctx.answerCallbackQuery('Подтверждение устарело.');
+      }
+      broadcastState.delete(userId);
+      await ctx.answerCallbackQuery();
+      await ctx.editMessageText('🎁 Запускаю рассылку рекапа…');
+      runRecapBroadcast(bot, userId, state.filter).catch((err) => {
+        console.error('Ошибка рассылки рекапа:', err);
+        return bot.api.sendMessage(userId, '❌ Произошла ошибка при рассылке рекапа.').catch(console.error);
+      });
+      return;
+    }
+
+    if (state?.notificationType === 'recap' && /^bc_(graduated$|keyboard_|method_|back_keyboard$)/.test(data)) {
+      return ctx.answerCallbackQuery();
     }
 
     // --- Перевод в выпустившиеся ---
@@ -361,6 +373,12 @@ const registerCallbacks = (bot) => {
     }
 
     if (data === 'bc_all') {
+      if (state.notificationType === 'recap') {
+        state.filter = { activeOnly: true };
+        await ctx.editMessageText(...await recapConfirmation(state, 'все пользователи с выбранной учебной группой'));
+        return ctx.answerCallbackQuery();
+      }
+
       const notifType = state.notificationType === 'mandatory' ? null : state.notificationType;
       const count = await countUsersByFilter({}, notifType);
 
@@ -485,26 +503,8 @@ const registerCallbacks = (bot) => {
 
     // --- Broadcast: вернуться к выбору аудитории ---
     if (data === 'bc_back_target') {
-      state.stage = 'choose_target';
-      state.filter = {};
-      broadcastState.set(userId, state);
-
-      const notifType = state.notificationType === 'mandatory' ? null : state.notificationType;
-      const typeLabels = { 'promo': '📢 Рекламная', 'system': '⚙️ Системная', 'mandatory': '🔔 Обязательная' };
-      const count = await countUsersByFilter({}, notifType);
-
-      const keyboard = new InlineKeyboard()
-        .text('Всем', 'bc_all').row()
-        .text('По курсу', 'bc_course').row()
-        .text('По группе', 'bc_group').row()
-        .text('Выпустившимся', 'bc_graduated').row()
-        .text('◀️ Назад', 'bc_back_type').row()
-        .text('Отмена', 'bc_cancel');
-
-      await ctx.editMessageText(
-        `Тип рассылки: *${typeLabels[state.notificationType]}*\n\nРассылку получат *${count}* пользователей\n\nВыберите аудиторию:`,
-        { parse_mode: 'Markdown', reply_markup: keyboard }
-      );
+      if (!state.notificationType) return ctx.answerCallbackQuery();
+      await showBroadcastAudience(ctx, state);
       return ctx.answerCallbackQuery();
     }
 

@@ -45,4 +45,20 @@ const mainKeyboard = () => {
     .persistent();
 };
 
-module.exports = { courseKeyboard, groupKeyboard, gradCourseKeyboard, gradGroupKeyboard, mainKeyboard };
+const RECAP_IMAGE_COUNT = 8;
+
+function recapKeyboard(course, group, page) {
+  const keyboard = new InlineKeyboard();
+  const prefix = `recap:${course}:${group}:`;
+
+  if (page === RECAP_IMAGE_COUNT) {
+    return keyboard.text('В начало', `${prefix}1`);
+  }
+
+  if (page > 1) keyboard.text('Назад', `${prefix}${page - 1}`);
+  keyboard.text(page === 1 ? '🎁 Распаковать' : 'Далее', `${prefix}${page + 1}`);
+
+  return keyboard;
+}
+
+module.exports = { RECAP_IMAGE_COUNT, recapKeyboard, courseKeyboard, groupKeyboard, gradCourseKeyboard, gradGroupKeyboard, mainKeyboard };
