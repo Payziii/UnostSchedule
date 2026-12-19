@@ -7,8 +7,6 @@ const { RECAP_IMAGE_COUNT, recapPhotoOptions } = require('../keyboards');
 
 function registerRecap(bot) {
   bot.command(['recap', 'wrapped'], async (ctx) => {
-    if (!isAdmin(ctx.from.id)) return ctx.reply('❌ Доступ запрещён.');
-
     const user = await getUser(ctx.from.id);
     if (!user?.course || !user.group_name) {
       return ctx.reply('❌ Сначала выберите группу: /start');
